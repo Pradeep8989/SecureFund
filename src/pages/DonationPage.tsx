@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Wallet, Shield, CheckCircle, AlertCircle } from "lucide-react";
+import { Wallet, Shield, CheckCircle, AlertCircle, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -7,23 +7,65 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 
+interface Campaign {
+  id: string;
+  name: string;
+  goal: string;
+  raised: string;
+  description: string;
+  progress: number;
+}
+
 const DonationPage = () => {
   const [amount, setAmount] = useState("");
   const [campaign, setCampaign] = useState("");
   const [isConnected, setIsConnected] = useState(false);
   const [walletAddress, setWalletAddress] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
-  const campaigns = [
-    { id: "clean-water", name: "Clean Water Initiative", goal: "50 ETH", raised: "32 ETH" },
-    { id: "education", name: "Education for All", goal: "25 ETH", raised: "18 ETH" },
-    { id: "healthcare", name: "Rural Healthcare", goal: "100 ETH", raised: "67 ETH" },
-    { id: "emergency", name: "Emergency Relief", goal: "75 ETH", raised: "23 ETH" },
+  const campaigns: Campaign[] = [
+    { 
+      id: "clean-water", 
+      name: "Clean Water Initiative", 
+      goal: "50", 
+      raised: "32", 
+      description: "Providing clean water access to rural communities",
+      progress: 64
+    },
+    { 
+      id: "education", 
+      name: "Education for All", 
+      goal: "25", 
+      raised: "18", 
+      description: "Building schools and providing educational resources",
+      progress: 72
+    },
+    { 
+      id: "healthcare", 
+      name: "Rural Healthcare", 
+      goal: "100", 
+      raised: "67", 
+      description: "Mobile health clinics for remote areas",
+      progress: 67
+    },
+    { 
+      id: "emergency", 
+      name: "Emergency Relief", 
+      goal: "75", 
+      raised: "23", 
+      description: "Disaster response and emergency aid",
+      progress: 31
+    },
   ];
 
+  const selectedCampaign = campaigns.find(c => c.id === campaign);
+
   const connectWallet = async () => {
-    // Mock wallet connection
+    setIsLoading(true);
     try {
+      // Simulate wallet connection
+      await new Promise(resolve => setTimeout(resolve, 1500));
       setIsConnected(true);
       setWalletAddress("0x1234...5678");
       toast({
@@ -36,10 +78,21 @@ const DonationPage = () => {
         description: "Please make sure MetaMask is installed and unlocked.",
         variant: "destructive",
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleDonate = () => {
+  const disconnectWallet = () => {
+    setIsConnected(false);
+    setWalletAddress("");
+    toast({
+      title: "Wallet Disconnected",
+      description: "Your wallet has been disconnected.",
+    });
+  };
+
+  const handleDonate = async () => {
     if (!isConnected) {
       toast({
         title: "Wallet Not Connected",
@@ -49,20 +102,55 @@ const DonationPage = () => {
       return;
     }
 
-    if (!amount || !campaign) {
+    if (!amount || parseFloat(amount) <= 0) {
       toast({
-        title: "Missing Information",
-        description: "Please fill in all required fields.",
+        title: "Invalid Amount",
+        description: "Please enter a valid donation amount.",
         variant: "destructive",
       });
       return;
     }
 
-    // Mock donation process
-    toast({
-      title: "Donation Submitted",
-      description: "Your donation is being processed on the blockchain.",
-    });
+    if (!campaign) {
+      toast({
+        title: "No Campaign Selected",
+        description: "Please select a campaign to support.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      // Simulate donation process
+      await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      const transactionId = `0x${Math.random().toString(16).substring(2, 10)}...${Math.random().toString(16).substring(2, 10)}`;
+      
+      toast({
+        title: "Donation Successful!",
+        description: `Your donation of ${amount} ETH has been submitted. Transaction ID: ${transactionId}`,
+      });
+
+      // Reset form
+      setAmount("");
+      setCampaign("");
+    } catch (error) {
+      toast({
+        title: "Donation Failed",
+        description: "There was an error processing your donation. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleAmountChange = (value: string) => {
+    // Only allow valid numbers with up to 6 decimal places
+    if (value === "" || /^\d*\.?\d{0,6}$/.test(value)) {
+      setAmount(value);
+    }
   };
 
   return (
@@ -94,15 +182,18 @@ const DonationPage = () => {
                   </Label>
                   <Input
                     id="amount"
-                    type="number"
+                    type="text"
                     placeholder="0.1"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => handleAmountChange(e.target.value)}
                     className="text-lg h-12"
                   />
-                  <p className="text-sm text-muted-foreground">
-                    Minimum donation: 0.01 ETH (~$25)
-                  </p>
+                  <div className="flex justify-between text-sm text-muted-foreground">
+                    <span>Minimum donation: 0.01 ETH (~$25)</span>
+                    {amount && (
+                      <span>≈ ${(parseFloat(amount) * 2500).toLocaleString()}</span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Campaign Selection */}
@@ -115,11 +206,16 @@ const DonationPage = () => {
                     <SelectContent>
                       {campaigns.map((camp) => (
                         <SelectItem key={camp.id} value={camp.id}>
-                          <div className="flex justify-between items-center w-full">
-                            <span>{camp.name}</span>
-                            <span className="text-sm text-muted-foreground ml-2">
-                              {camp.raised} / {camp.goal}
-                            </span>
+                          <div className="w-full">
+                            <div className="flex justify-between items-center">
+                              <span className="font-medium">{camp.name}</span>
+                              <span className="text-sm text-muted-foreground ml-4">
+                                {camp.raised} / {camp.goal} ETH
+                              </span>
+                            </div>
+                            <div className="text-sm text-muted-foreground mt-1">
+                              {camp.description}
+                            </div>
                           </div>
                         </SelectItem>
                       ))}
@@ -135,17 +231,27 @@ const DonationPage = () => {
                       onClick={connectWallet}
                       variant="outline"
                       className="w-full h-12 border-2 border-trust/20 hover:border-trust hover:bg-trust/5"
+                      disabled={isLoading}
                     >
                       <Wallet className="w-5 h-5 mr-2" />
-                      Connect MetaMask Wallet
+                      {isLoading ? "Connecting..." : "Connect MetaMask Wallet"}
                     </Button>
                   ) : (
-                    <div className="flex items-center gap-3 p-4 bg-trust-light rounded-lg">
-                      <CheckCircle className="w-5 h-5 text-trust" />
-                      <div>
-                        <p className="font-medium text-trust">Wallet Connected</p>
-                        <p className="text-sm text-trust/80">{walletAddress}</p>
+                    <div className="flex items-center justify-between p-4 bg-trust-light rounded-lg">
+                      <div className="flex items-center gap-3">
+                        <CheckCircle className="w-5 h-5 text-trust" />
+                        <div>
+                          <p className="font-medium text-trust">Wallet Connected</p>
+                          <p className="text-sm text-trust/80">{walletAddress}</p>
+                        </div>
                       </div>
+                      <Button
+                        onClick={disconnectWallet}
+                        variant="outline"
+                        size="sm"
+                      >
+                        Disconnect
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -154,9 +260,16 @@ const DonationPage = () => {
                 <Button
                   onClick={handleDonate}
                   className="btn-gradient w-full h-12 text-lg"
-                  disabled={!isConnected || !amount || !campaign}
+                  disabled={!isConnected || !amount || !campaign || isLoading}
                 >
-                  Donate {amount} ETH
+                  {isLoading ? (
+                    "Processing..."
+                  ) : (
+                    <>
+                      Donate {amount || "0"} ETH
+                      <ArrowRight className="w-5 h-5 ml-2" />
+                    </>
+                  )}
                 </Button>
               </CardContent>
             </Card>
@@ -186,41 +299,37 @@ const DonationPage = () => {
                     <CheckCircle className="w-4 h-4 text-trust mt-0.5 flex-shrink-0" />
                     Smart contract verified
                   </li>
+                  <li className="flex items-start gap-2">
+                    <CheckCircle className="w-4 h-4 text-trust mt-0.5 flex-shrink-0" />
+                    No middleman fees
+                  </li>
                 </ul>
               </CardContent>
             </Card>
 
             {/* Campaign Progress */}
-            {campaign && (
+            {selectedCampaign && (
               <Card className="feature-card">
                 <CardContent className="p-6">
                   <h3 className="font-semibold mb-4">Campaign Progress</h3>
-                  {(() => {
-                    const selectedCampaign = campaigns.find(c => c.id === campaign);
-                    if (!selectedCampaign) return null;
-                    
-                    const raised = parseFloat(selectedCampaign.raised);
-                    const goal = parseFloat(selectedCampaign.goal);
-                    const progress = (raised / goal) * 100;
-                    
-                    return (
-                      <div className="space-y-3">
-                        <div className="flex justify-between text-sm">
-                          <span>Raised: {selectedCampaign.raised}</span>
-                          <span>Goal: {selectedCampaign.goal}</span>
-                        </div>
-                        <div className="w-full bg-muted rounded-full h-2">
-                          <div
-                            className="bg-gradient-primary h-2 rounded-full transition-all duration-300"
-                            style={{ width: `${Math.min(progress, 100)}%` }}
-                          />
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          {progress.toFixed(1)}% of goal reached
-                        </p>
-                      </div>
-                    );
-                  })()}
+                  <div className="space-y-3">
+                    <div className="flex justify-between text-sm">
+                      <span>Raised: {selectedCampaign.raised} ETH</span>
+                      <span>Goal: {selectedCampaign.goal} ETH</span>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-2">
+                      <div
+                        className="bg-gradient-primary h-2 rounded-full transition-all duration-300"
+                        style={{ width: `${Math.min(selectedCampaign.progress, 100)}%` }}
+                      />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {selectedCampaign.progress}% of goal reached
+                    </p>
+                    <div className="pt-2 border-t border-border/50">
+                      <p className="text-sm">{selectedCampaign.description}</p>
+                    </div>
+                  </div>
                 </CardContent>
               </Card>
             )}
@@ -239,6 +348,7 @@ const DonationPage = () => {
                   <li>• Donations are final and cannot be refunded</li>
                   <li>• You'll receive a transaction hash for tracking</li>
                   <li>• Consider network congestion for timing</li>
+                  <li>• All donations are tax-deductible</li>
                 </ul>
               </CardContent>
             </Card>
